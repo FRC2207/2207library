@@ -21,4 +21,7 @@ public interface GyroIO {
   }
 
   public default void updateInputs(GyroIOInputs inputs) {}
+
+  // Zero the physical gyro itself, not just the pose estimator.
+  public default void reset() {}
 }

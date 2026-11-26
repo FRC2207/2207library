@@ -11,7 +11,11 @@ import com.pathplanner.lib.auto.NamedCommands;
 
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.math.geometry.Translation2d;
+import edu.wpi.first.wpilibj.DriverStation;
+
 import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
@@ -193,8 +197,8 @@ public class RobotContainer {
    */
   private void configureBindings() {
     // SPEED LIMITS
-    final double movementMultiplier = 0.25;
-    final double rotationMultiplier = 0.25;
+    final double movementMultiplier = 0.5;
+    final double rotationMultiplier = 0.5;
     
     drive.setDefaultCommand(
         DriveCommands.joystickDrive(
@@ -203,23 +207,54 @@ public class RobotContainer {
             () -> movementMultiplier * -driveXbox.getLeftX(),
             () -> rotationMultiplier * -0.75 * driveXbox.getRightX()));
 
-    // Reset gyro to 0° when B button is pressed
+    // Reset gyro to 0° when B button is pressed
     driveXbox
         .b()
         .onTrue(
             Commands.runOnce(
                 () -> drive.setPose(
-                    new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
+                    new Pose2d(new Translation2d(0, 0), Rotation2d.kZero)),
                 drive)
                 .ignoringDisable(true));
 
-        driveXbox.leftTrigger().whileTrue(intake.intakeSlow()).onFalse(intake.stop());
-        driveXbox.leftBumper().whileTrue(intake.intakeFast()).onFalse(intake.stop());
+    // Diagnostic: zero the physical NavX itself (B only resets the pose estimator).
+    driveXbox
+        .back()
+        .onTrue(Commands.runOnce(drive::resetGyro, drive).ignoringDisable(true));
 
-        driveXbox.rightBumper().onTrue(outtake.manualTuningLaunch()).onFalse(outtake.stop());
+        // driveXbox.leftTrigger().whileTrue(intake.intakeSlow()).onFalse(intake.stop()); Changed to iSpy for testing
+        driveXbox.rightBumper().whileTrue(intake.intakeFast()).onFalse(intake.stop());
+
+        driveXbox.rightTrigger().onTrue(outtake.manualTuningLaunch()).onFalse(outtake.stop());
+
+        // OBJECT VISiON STUFF!!!!
+        driveXbox.leftTrigger()
+            .whileTrue(objectVision.completeRun(pivot, intake, outtake))
+            .onFalse(Commands.parallel(
+                intake.stop().withTimeout(0.1), outtake.stop()));
+        // driveXbox.rightBumper()
+        //     .whileTrue(objectVision.driveToObject(pivot, intake, outtake))
+        //     .onFalse(Commands.parallel(
+        //         intake.stop().withTimeout(0.1), outtake.stop()));
 
         driveXbox.povUp().onTrue(pivot.gotoStoredPos());
         driveXbox.povDown().onTrue(pivot.gotoCollectionPos());
+
+        // Hold the intake at zero while disabled so it cannot spin back up when the
+        // robot is re-enabled.
+        new Trigger(DriverStation::isDisabled)
+            .whileTrue(intake.stop().ignoringDisable(true));
+
+        new Trigger(DriverStation::isEnabled)
+            .onTrue(Commands.runOnce(() -> {
+                Command def = drive.getDefaultCommand();
+                if (def != null && !def.isScheduled()
+                        && CommandScheduler.getInstance().requiring(drive) == null) {
+                    CommandScheduler.getInstance().schedule(def);
+                }
+            }, drive));
+
+
 
         // driveXbox.y().whileTrue(climber.climbMaxBoth());
         // driveXbox.a().whileTrue(climber.climbStowedBoth());

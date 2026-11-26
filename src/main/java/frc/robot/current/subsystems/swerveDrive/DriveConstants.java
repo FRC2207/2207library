@@ -9,6 +9,7 @@ package frc.robot.current.subsystems.swerveDrive;
 
 import com.pathplanner.lib.config.ModuleConfig;
 import com.pathplanner.lib.config.RobotConfig;
+import com.studica.frc.AHRS;
 
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
@@ -16,6 +17,13 @@ import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.math.util.Units;
 
 public class DriveConstants {
+  // NavX is connected to the roboRIO over USB (A on roboRIO, C on navX).
+  // If it is plugged into the other roboRIO USB port, change kUSB1 -> kUSB2.
+  public static final AHRS.NavXComType navXComType = AHRS.NavXComType.kUSB1;
+
+  // Try false to use the explicit 100 Hz enum constructor instead.
+  public static final boolean navXUseDefaultUpdateRate = true;
+
   public static final double maxSpeedMetersPerSec = 6.858;
   public static final double odometryFrequency = 100.0; // Hz
   public static final double trackWidth = Units.inchesToMeters(14.75);      // This is the robot's Y, but we needed to switch with wheelbase in order for it to spin properly

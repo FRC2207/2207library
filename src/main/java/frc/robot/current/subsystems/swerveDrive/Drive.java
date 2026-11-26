@@ -362,6 +362,11 @@ public class Drive extends SubsystemBase {
     poseEstimator.resetPosition(rawGyroRotation, getModulePositions(), pose);
   }
 
+  /** Zeroes the physical gyro (NavX), not just the pose estimator. */
+  public void resetGyro() {
+    gyroIO.reset();
+  }
+
   /** Adds a new timestamped vision measurement. */
   public void addVisionMeasurement(
       Pose2d visionRobotPoseMeters,

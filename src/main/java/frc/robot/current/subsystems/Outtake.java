@@ -142,6 +142,15 @@ public class Outtake extends SubsystemBase {
                 (Runnable) () -> Logger.recordOutput("Outtake/distanceFromHub", Units.metersToInches(distanceMeters)));
     }
 
+    /** Pulls a freshly intake ball into the hopper before the pivot flips up. */
+    public Command feedBall() {
+        return Commands.startEnd(
+                () -> hopper.run(),
+                () -> hopper.stop(),
+                this)
+                .withTimeout(Constants.HopperConstants.feedTimeS);
+    }
+
     public Command spit() {
         return Commands.runOnce(() -> {
             lowMotor.setSpeedRPM(OuttakeConstants.velocityDefault * -.5);

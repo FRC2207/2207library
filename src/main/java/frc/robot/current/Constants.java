@@ -113,6 +113,7 @@ public final class Constants {
   public static class HopperConstants {
     public static final int motorID = 32;
     public static final double motorSpeed = -0.85; // Motor Speed as a percentage
+    public static final double feedTimeS = 0.6; // Time to pull the ball in after intake
   }
 
   public static class OuttakeConstants {
