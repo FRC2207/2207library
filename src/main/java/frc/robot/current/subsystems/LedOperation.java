@@ -108,42 +108,9 @@ public class LedOperation extends SubsystemBase {
   /* Method to set the LEDs automatically depending on the robots state */
   public void updateState() {
     if (RoboRoute.isRouting) {
-    leds.rainbow("top", 3);
-    leds.rainbow("leftEdge", 5);
-    } else {
-
-    if (Intake.isIntaking) {
-      leds.solidTwoColor("top", LedColor.GREEN, LedColor.BLACK);
-    } else {
-      leds.solid("top", LedColor.ORANGE);
+      leds.rainbow("top", 3);
+      leds.rainbow("leftEdge", 5);
     }
-
-    if (!Outtake.isInRange) {
-      leds.strobe("left", LedColor.RED_ORANGE, 2);
-      leds.strobe("right", LedColor.RED_ORANGE, 2);
-    } else if (Outtake.isInRange) {
-      if (Outtake.outtaking) {
-        leds.fade("left", LedColor.MAGENTA, LedColor.GREEN, 1, 5);
-        leds.fade("right", LedColor.MAGENTA, LedColor.GREEN, 1, 5);
-      } else {
-        leds.solid("left", LedColor.GREEN);
-        leds.solid("right", LedColor.GREEN);
-      }
-    }
-
-    if (Climber.isClimbingUp) {
-      if (Climber.isAtMax) {
-        leds.carnival("top", LedColor.PURPLE, LedColor.RED, 2, 3);
-      } else {
-      leds.zip("left", LedColor.PURPLE, 10, 1, 3, false);
-      leds.zip("right", LedColor.PURPLE, 10, 1, 3, true);
-      }
-    } else if (Climber.isClimbingDown) {
-      leds.zip("left", LedColor.PURPLE, 10, 1, 3, true);
-      leds.zip("right", LedColor.PURPLE, 10, 1, 3, false);
-    }
-
-  }
   }
 
   /* Method to set the LEDs to different states during the match */

@@ -7,7 +7,6 @@ package frc.robot.current;
 import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
 
 import com.pathplanner.lib.auto.AutoBuilder;
-import com.pathplanner.lib.auto.NamedCommands;
 
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
@@ -17,12 +16,7 @@ import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import frc.robot.current.Constants.OperatorConstants;
-import frc.robot.current.subsystems.Climber;
-import frc.robot.current.subsystems.Hopper;
-import frc.robot.current.subsystems.Intake;
 import frc.robot.current.subsystems.LedOperation;
-import frc.robot.current.subsystems.Outtake;
-import frc.robot.current.subsystems.Pivot;
 import frc.robot.current.subsystems.swerveDrive.Drive;
 import frc.robot.current.subsystems.swerveDrive.GyroIO;
 import frc.robot.current.subsystems.swerveDrive.GyroIONavX;
@@ -55,15 +49,10 @@ public class RobotContainer {
 
   // The robot's subsystems and commands are defined here...
   private Drive drive;
-  private Intake intake;
-  private Pivot pivot;
   @SuppressWarnings("unused")
   private Vision vision;
   @SuppressWarnings("unused")
   private ObjectVision objectVision;
-  private Outtake outtake;
-  private Hopper hopper;
-  private Climber climber;
   @SuppressWarnings("unused")
   private LedOperation leds;
   @SuppressWarnings("unused")
@@ -140,22 +129,7 @@ public class RobotContainer {
 
     }
 
-    hopper = new Hopper();
-    outtake = new Outtake(drive, hopper);
-    intake = new Intake(drive);
-    pivot = new Pivot();
-    climber = new Climber();
-
     leds = new LedOperation();
-
-    NamedCommands.registerCommand("Launch", outtake.timedLaunch(6));
-    NamedCommands.registerCommand("LaunchOff", outtake.stop());
-    NamedCommands.registerCommand("IntakeOn", intake.intakeSlow());
-    NamedCommands.registerCommand("IntakeOff", intake.stop());
-    NamedCommands.registerCommand("PivotDown", pivot.gotoCollectionPos());
-    NamedCommands.registerCommand("PivotUp", pivot.gotoStoredPos());
-    NamedCommands.registerCommand("ClimbUp", climber.climbMaxBoth());
-    NamedCommands.registerCommand("ClimbDown", climber.climbFlatBoth());
 
     autoChooser = new LoggedDashboardChooser<>("AutoChooser", AutoBuilder.buildAutoChooser());
 
@@ -212,14 +186,6 @@ public class RobotContainer {
                     new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
                 drive)
                 .ignoringDisable(true));
-
-        driveXbox.leftTrigger().whileTrue(intake.intakeSlow()).onFalse(intake.stop());
-        driveXbox.leftBumper().whileTrue(intake.intakeFast()).onFalse(intake.stop());
-
-        driveXbox.rightBumper().onTrue(outtake.manualTuningLaunch()).onFalse(outtake.stop());
-
-        driveXbox.povUp().onTrue(pivot.gotoStoredPos());
-        driveXbox.povDown().onTrue(pivot.gotoCollectionPos());
 
         // driveXbox.y().whileTrue(climber.climbMaxBoth());
         // driveXbox.a().whileTrue(climber.climbStowedBoth());
