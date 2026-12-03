@@ -6,6 +6,7 @@ import edu.wpi.first.networktables.NetworkTable;
 import edu.wpi.first.networktables.NetworkTableInstance;
 import edu.wpi.first.networktables.StringSubscriber;
 import edu.wpi.first.networktables.TimestampedString;
+import edu.wpi.first.wpilibj.Timer;
 
 public class ObjectVisionIODetection implements ObjectVisionIO {
 
@@ -20,9 +21,20 @@ public class ObjectVisionIODetection implements ObjectVisionIO {
     private final StringSubscriber visionSub =
             table.getStringTopic("vision_data").subscribe("[]");
 
+    private long lastMessageTimestamp = 0;
+    private double lastMessageChangeSeconds = 0.0;
+
     @Override
     public void updateInputs(ObjectVisionIOInputs inputs) {
         TimestampedString timed = visionSub.getAtomic();
+
+        if (timed.timestamp != lastMessageTimestamp) {
+            lastMessageTimestamp = timed.timestamp;
+            lastMessageChangeSeconds = Timer.getFPGATimestamp();
+        }
+        inputs.secondsSinceLastMessage = lastMessageChangeSeconds == 0.0
+                ? Double.POSITIVE_INFINITY
+                : Timer.getFPGATimestamp() - lastMessageChangeSeconds;
 
         JsonNode root = null;
         try {

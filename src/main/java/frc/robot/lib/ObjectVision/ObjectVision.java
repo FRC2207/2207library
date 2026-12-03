@@ -9,13 +9,12 @@ import edu.wpi.first.math.controller.ProfiledPIDController;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Pose3d;
 import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Rotation3d;
-import edu.wpi.first.math.geometry.Transform2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.current.Constants.PivotConstants;
@@ -24,22 +23,30 @@ import frc.robot.current.subsystems.Intake;
 import frc.robot.current.subsystems.Outtake;
 import frc.robot.current.subsystems.Pivot;
 import frc.robot.current.subsystems.swerveDrive.Drive;
+import java.util.Arrays;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 
 public class ObjectVision extends SubsystemBase {
         private final Drive swerve;
         private final ObjectVisionGeneric vision;
+        private final Random random = new Random();
 
-        private final Pose3d[] detectionsBuffer = new Pose3d[MAX_DETECTIONS];
+        private final Pose2d[] detectionsBuffer = new Pose2d[MAX_DETECTIONS];
 
         public ObjectVision(Drive drive, ObjectVisionIO io) {
+                this(drive, io, ISPY_FIELD_RELATIVE
+                                ? ObjectVisionGeneric.Frame.FIELD_RELATIVE
+                                : ObjectVisionGeneric.Frame.ROBOT_RELATIVE);
+        }
+
+        public ObjectVision(Drive drive, ObjectVisionIO io, ObjectVisionGeneric.Frame frame) {
                 this.swerve = drive;
-                this.vision = new ObjectVisionGeneric(
-                                io, ObjectVisionGeneric.Frame.ROBOT_RELATIVE);
+                this.vision = new ObjectVisionGeneric(io, frame);
 
                 for (int i = 0; i < MAX_DETECTIONS; i++) {
-                        detectionsBuffer[i] = new Pose3d();
+                        detectionsBuffer[i] = new Pose2d();
                 }
         }
 
@@ -56,46 +63,53 @@ public class ObjectVision extends SubsystemBase {
                         if (!detection.hasFinitePosition()) {
                                 continue;
                         }
-                        // iSpy publishes robot-relative WPILib coords in metres IF USING FRC PACK!
-                        // NOTE: This works ONLY IF USING FRC PACK!
-                        Translation2d detectionField = fieldPoint(robotPose, detection.x(), detection.y());
-                        detectionsBuffer[logged++] = new Pose3d(
-                                        detectionField.getX(),
-                                        detectionField.getY(),
-                                        0.102,
-                                        new Rotation3d());
+                        Pose2d ballField = vision.toFieldPose(detection, robotPose).toPose2d();
+                        detectionsBuffer[logged++] = new Pose2d(ballField.getTranslation(), Rotation2d.kZero);
                 }
+
+                Logger.recordOutput("ObjectVision/Detections", Arrays.copyOf(detectionsBuffer, logged));
         }
 
         public boolean hasDetection(String className) {
-                return vision.hasDetection(className);
+                return visionIsFresh() && vision.hasDetection(className);
         }
 
         public boolean hasDetection() {
-                return vision.hasDetection();
+                return visionIsFresh() && vision.hasDetection();
         }
 
-        private static Translation2d fieldPoint(Pose2d robotPose, double forward, double left) {
-                Translation2d robotToDetection = new Translation2d(forward, left);
-                return robotPose.transformBy(new Transform2d(robotToDetection, new Rotation2d())).getTranslation();
+        private boolean visionIsFresh() {
+                return vision.getSecondsSinceLastMessage() <= VISION_STALE_TIMEOUT_S;
         }
 
         private Translation2d snapshotDetectionField() {
-                Optional<ObjectVisionGeneric.Detection> detection = vision.getDetection(0);
-                if (detection.isEmpty() || !detection.get().hasFinitePosition()) {
+                if (!visionIsFresh()) {
                         return null;
                 }
 
-                double forward = detection.get().x(); // WPILib +X: forward
-                double left = detection.get().y(); // WPILib +Y: left
+                Optional<Pose3d> detection = vision.getFieldPose(0, swerve.getPose());
+                if (detection.isEmpty()) {
+                        return null;
+                }
 
-                return fieldPoint(swerve.getPose(), forward, left);
+                return detection.get().toPose2d().getTranslation();
+        }
+
+        private Translation2d closestDetectionField() {
+                if (!visionIsFresh()) {
+                        return null;
+                }
+
+                Optional<Pose3d> detection = vision.getClosestFieldPose(swerve.getPose());
+                if (detection.isEmpty()) {
+                        return null;
+                }
+
+                return detection.get().toPose2d().getTranslation();
         }
 
         private Command lowerPivotSlowly(Pivot pivot) {
                 if (!Pivot.isUp) {
-                        // Already below the "up" threshold. There is nothing high left to
-                        // lower slowly, so just finish the move and let it settle.
                         return Commands.sequence(
                                         Commands.runOnce(
                                                         () -> pivot.setPivotPosition(
@@ -119,8 +133,6 @@ public class ObjectVision extends SubsystemBase {
                                         pivot.setPivotPosition(setpoint);
                                 },
                                 pivot)
-                                // startTime is set on the first execute(), before isFinished() runs.
-                                // A NaN start time compares false, so no extra guard is needed.
                                 .until(() -> Timer.getFPGATimestamp() - startTime[0] >= PIVOT_LOWER_TIME_S)
                                 .andThen(Commands.waitSeconds(PIVOT_SETTLE_TIME_S));
         }
@@ -136,17 +148,10 @@ public class ObjectVision extends SubsystemBase {
                                                 () -> Pivot.isUp));
         }
 
-        /**
-         * After intake, flip the pivot up, pause briefly, then lower it slowly again.
-         * This always ramps from the stored position, so it does not use the
-         * {@link Pivot#isUp} shortcut in {@code lowerPivotSlowly}.
-         */
         private Command flipUpThenLowerSlowly(Pivot pivot) {
                 double[] startTime = { Double.NaN };
                 return Commands.sequence(
-                                pivot.gotoStoredPos()
-                                                .beforeStarting(() -> Logger.recordOutput(
-                                                                "ObjectVision/Status", "flipping intake up")),
+                                pivot.gotoStoredPos(),
                                 Commands.waitSeconds(PIVOT_FLIP_UP_PAUSE_S),
                                 Commands.run(
                                                 () -> {
@@ -170,11 +175,6 @@ public class ObjectVision extends SubsystemBase {
                 return aimAt(target, 0.0);
         }
 
-        /**
-         * Rotates the robot so a target is lined up with a fixed offset from the
-         * intake direction. A +90° offset points the shooter (90° right of the
-         * intake) at the target.
-         */
         private Command aimAt(Translation2d target, double headingOffsetRad) {
                 ProfiledPIDController controller = new ProfiledPIDController(
                                 AIM_KP,
@@ -191,40 +191,17 @@ public class ObjectVision extends SubsystemBase {
                                         Pose2d pose = swerve.getPose();
                                         double desiredHeading = MathUtil.angleModulus(
                                                         headingTo(pose, target) + headingOffsetRad);
-                                        double headingError = MathUtil.angleModulus(
-                                                        desiredHeading - pose.getRotation().getRadians());
 
-                                        // ProfiledPIDController already includes the profile
-                                        // velocity in calculate(); adding it again makes the
-                                        // turn overshoot.
                                         double omega = MathUtil.clamp(
                                                         controller.calculate(pose.getRotation().getRadians(),
                                                                         desiredHeading),
                                                         -AIM_MAX_OMEGA_RAD_PER_SEC,
                                                         AIM_MAX_OMEGA_RAD_PER_SEC);
 
-                                        // Pure rotation in place; pose heading is robot-relative so
-                                        // omega is used directly.
                                         swerve.runVelocity(new ChassisSpeeds(0.0, 0.0, omega));
-
-                                        Logger.recordOutput("ObjectVision/AimErrorDeg", Math.toDegrees(headingError));
-                                        Logger.recordOutput(
-                                                        "ObjectVision/AimSetpointVelDegS",
-                                                        Math.toDegrees(controller.getSetpoint().velocity));
-                                        Logger.recordOutput(
-                                                        "ObjectVision/AimMeasuredOmegaDegS",
-                                                        Math.toDegrees(swerve
-                                                                        .getChassisSpeeds().omegaRadiansPerSecond));
                                 },
                                 swerve)
-                                .beforeStarting(() -> {
-                                        controller.reset(swerve.getPose().getRotation().getRadians());
-                                        Logger.recordOutput(
-                                                        "ObjectVision/Status",
-                                                        headingOffsetRad == 0.0
-                                                                        ? "aiming at locked ball"
-                                                                        : "aiming shooter at target");
-                                })
+                                .beforeStarting(() -> controller.reset(swerve.getPose().getRotation().getRadians()))
                                 .until(() -> {
                                         Pose2d pose = swerve.getPose();
                                         double desiredHeading = MathUtil.angleModulus(
@@ -283,18 +260,8 @@ public class ObjectVision extends SubsystemBase {
 
                                         // No rotational velocity: preserve the robot's heading.
                                         swerve.runVelocity(robotRelative);
-
-                                        Logger.recordOutput("ObjectVision/DriveToDistanceM", distance);
-                                        Logger.recordOutput("ObjectVision/DriveToSpeedMPS", speed);
-                                        Logger.recordOutput("ObjectVision/DriveToFieldVX", vxField);
-                                        Logger.recordOutput("ObjectVision/DriveToFieldVY", vyField);
                                 },
                                 swerve)
-                                .beforeStarting(() -> {
-                                        Logger.recordOutput(
-                                                        "ObjectVision/Status",
-                                                        "driving directly to ball without aiming");
-                                })
                                 .until(() -> swerve.getPose()
                                                 .getTranslation()
                                                 .getDistance(target) <= ARRIVAL_TOLERANCE_M)
@@ -327,11 +294,6 @@ public class ObjectVision extends SubsystemBase {
                                                         HEADING_MAX_OMEGA_RAD_PER_SEC);
 
                                         swerve.runVelocity(new ChassisSpeeds(speed, 0.0, omega));
-
-                                        Logger.recordOutput("ObjectVision/RemainingM", centerDistance);
-                                        Logger.recordOutput(
-                                                        "ObjectVision/DriveHeadingErrorDeg",
-                                                        Math.toDegrees(headingError));
                                 },
                                 swerve)
                                 .beforeStarting(() -> {
@@ -339,11 +301,6 @@ public class ObjectVision extends SubsystemBase {
                                         lockedHeading[0] = Math.atan2(
                                                         target.getY() - pose.getTranslation().getY(),
                                                         target.getX() - pose.getTranslation().getX());
-                                        Logger.recordOutput(
-                                                        "ObjectVision/LockedDriveHeadingDeg",
-                                                        Math.toDegrees(lockedHeading[0]));
-                                        Logger.recordOutput(
-                                                        "ObjectVision/Status", "driving to ball center");
                                 })
                                 .until(() -> swerve.getPose().getTranslation()
                                                 .getDistance(target) <= ARRIVAL_TOLERANCE_M)
@@ -352,83 +309,67 @@ public class ObjectVision extends SubsystemBase {
         }
 
         private Command launchThenRaise(Pivot pivot, Outtake outtake) {
-                // Keep the intake/pivot down through the feed and the shot. It only
-                // flips back up once the ball has been launched.
                 return Commands.sequence(
-                                outtake.timedLaunch(LAUNCH_TIME_S)
-                                                .beforeStarting(() -> Logger.recordOutput(
-                                                                "ObjectVision/Status", "launching ball")),
+                                outtake.timedLaunch(LAUNCH_TIME_S),
                                 outtake.stop(),
-                                pivot.gotoStoredPos()
-                                                .beforeStarting(() -> Logger.recordOutput(
-                                                                "ObjectVision/Status", "raising pivot after shot")),
+                                pivot.gotoStoredPos(),
                                 Commands.waitSeconds(PIVOT_SETTLE_TIME_S));
         }
 
-        public Command continuousObjectFollow(Pivot pivot, Intake intake, Outtake outtake) {
-                return Commands.none();
-        }
-
-        public Command driveToObjectAndPoint(
-                        Pivot pivot, Intake intake, Outtake outtake) {
-
-                return Commands.defer(
+        public Command continousObjectFollowCenter() {
+                return Commands.run(
                                 () -> {
-                                        Translation2d lockedBall = snapshotDetectionField();
-                                        return Commands.sequence(
-                                                        lowerPivot(pivot),
-                                                        intake.intakeFast(),
-                                                        aimAt(lockedBall),
-                                                        driveStraightTo(lockedBall),
-                                                        intake.stop().withTimeout(0.1).andThen(flipUpThenLowerSlowly(pivot)),
-                                                        outtake.feedBall()
-                                                                .beforeStarting(() -> Logger.recordOutput(
-                                                                                "ObjectVision/Status", "feeding ball into hopper")),
-                                                        launchThenRaise(pivot, outtake))
-                                                        .finallyDo(interrupted -> swerve.stop())
-                                                        .withTimeout(BALL_SEQUENCE_TIMEOUT_S);
+                                        Pose2d robotPose = swerve.getPose();
+                                        Optional<Pose3d> targetField = visionIsFresh()
+                                                        ? vision.getBestFieldPose(robotPose)
+                                                        : Optional.empty();
+
+                                        if (targetField.isEmpty()) {
+                                                swerve.runVelocity(new ChassisSpeeds(
+                                                                0.0, 0.0, FOLLOW_SEARCH_SPIN_OMEGA_RAD_PER_SEC));
+                                                return;
+                                        }
+
+                                        Pose2d targetRelative = targetField.get().toPose2d().relativeTo(robotPose);
+                                        double forward = targetRelative.getX();
+                                        double left = targetRelative.getY();
+                                        double distance = Math.hypot(forward, left);
+
+                                        double centeringAngleRad = Math.atan2(
+                                                        left * Math.signum(forward), Math.abs(forward));
+
+                                        boolean insideLateralDeadband = Math.abs(left) <= FOLLOW_LATERAL_DEADBAND_M;
+                                        double omega = insideLateralDeadband
+                                                        ? 0.0
+                                                        : MathUtil.clamp(
+                                                                        FOLLOW_TURN_KP * centeringAngleRad,
+                                                                        -FOLLOW_MAX_OMEGA_RAD_PER_SEC,
+                                                                        FOLLOW_MAX_OMEGA_RAD_PER_SEC);
+
+                                        double distanceError = distance - FOLLOW_STANDOFF_M;
+                                        double speed = Math.abs(distanceError) <= FOLLOW_DISTANCE_DEADBAND_M
+                                                        ? 0.0
+                                                        : MathUtil.clamp(
+                                                                        FOLLOW_DRIVE_KP * distanceError,
+                                                                        -FOLLOW_MAX_REVERSE_SPEED_MPS,
+                                                                        FOLLOW_MAX_SPEED_MPS);
+
+                                        double ux = distance > 0.0 ? forward / distance : 0.0;
+                                        double uy = distance > 0.0 ? left / distance : 0.0;
+                                        swerve.runVelocity(new ChassisSpeeds(speed * ux, speed * uy, omega));
                                 },
-                                Set.of(swerve, pivot, intake, outtake));
+                                swerve)
+                                .finallyDo(interrupted -> swerve.stop());
         }
 
-        public Command driveToObject(
-                        Pivot pivot, Intake intake, Outtake outtake) {
-                return Commands.defer(
-                                () -> {
-                                        Translation2d lockedBall = snapshotDetectionField();
-                                        return Commands.sequence(
-                                                        lowerPivot(pivot),
-                                                        intake.intakeFast(),
-                                                        driveStraightTo(lockedBall),
-                                                        intake.stop().withTimeout(0.1).andThen(flipUpThenLowerSlowly(pivot)),
-                                                        outtake.feedBall()
-                                                                        .beforeStarting(() -> Logger.recordOutput(
-                                                                                        "ObjectVision/Status", "feeding ball into hopper")),
-                                                        launchThenRaise(pivot, outtake))
-                                                        .finallyDo(interrupted -> swerve.stop())
-                                                        .withTimeout(BALL_SEQUENCE_TIMEOUT_S);
-                                },
-                                Set.of(swerve, pivot, intake, outtake));
-        }
-
-        /**
-         * One-shot routine: spin in place until a ball is visible (unless one is
-         * visible immediately), then drive to it, pick it up, feed it and launch.
-         * The pickup sequence is copied inline so the target is captured AFTER the
-         * search finishes rather than when the command is constructed.
-         */
-        public Command completeRun(Pivot pivot, Intake intake, Outtake outtake) {
+        public Command randomShotLoop(Pivot pivot, Intake intake, Outtake outtake) {
                 return Commands.defer(
                                 () -> {
                                         if (!Climber.isWithinFrame()) {
-                                                Logger.recordOutput(
-                                                                "ObjectVision/Status",
-                                                                "climber not stowed; pivot cannot lower");
-                                                return Commands.none();
+                                                return Commands.waitSeconds(RANDOM_LOOP_RETRY_DELAY_S);
                                         }
 
                                         Pose2d startPose = swerve.getPose();
-                                        Logger.recordOutput("ObjectVision/StartPose", startPose);
 
                                         Command search = snapshotDetectionField() == null
                                                         ? Commands.run(
@@ -446,34 +387,185 @@ public class ObjectVision extends SubsystemBase {
                                                                         () -> {
                                                                                 Translation2d lockedBall = snapshotDetectionField();
                                                                                 if (lockedBall == null) {
-                                                                                        Logger.recordOutput(
-                                                                                                        "ObjectVision/Status",
-                                                                                                        "no ball in view");
-                                                                                        return Commands.none();
+                                                                                        return Commands.waitSeconds(
+                                                                                                        RANDOM_LOOP_RETRY_DELAY_S);
                                                                                 }
 
-                                                                                Logger.recordOutput(
-                                                                                                "ObjectVision/LockedBall",
-                                                                                                new Pose2d(lockedBall, Rotation2d.kZero));
-                                                                                Logger.recordOutput(
-                                                                                                "ObjectVision/Status",
-                                                                                                "ball locked");
+                                                                                double angle = random.nextDouble() * 2.0 * Math.PI;
+                                                                                double range = RANDOM_SHOT_MIN_DISTANCE_M
+                                                                                                + random.nextDouble()
+                                                                                                                * (RANDOM_SHOT_MAX_DISTANCE_M
+                                                                                                                                - RANDOM_SHOT_MIN_DISTANCE_M);
+                                                                                Translation2d randomTarget = startPose
+                                                                                                .getTranslation()
+                                                                                                .plus(new Translation2d(
+                                                                                                                range, new Rotation2d(angle)));
 
                                                                                 return Commands.sequence(
-                                                                                                lowerPivot(pivot)
-                                                                                                                .beforeStarting(() -> Logger.recordOutput(
-                                                                                                                                "ObjectVision/Status", "lowering pivot")),
+                                                                                                lowerPivot(pivot),
                                                                                                 intake.intakeFast(),
                                                                                                 aimAt(lockedBall),
                                                                                                 driveStraightTo(lockedBall),
                                                                                                 intake.stop().withTimeout(0.1).andThen(flipUpThenLowerSlowly(pivot)),
-                                                                                                // Shooter is 90° right of the intake, so add +90° to
-                                                                                // the robot heading needed to point at the start pose.
-                                                                                aimAt(startPose.getTranslation(), Math.PI / 2.0),
-                                                        outtake.feedBall()
-                                                                        .beforeStarting(() -> Logger.recordOutput(
-                                                                                        "ObjectVision/Status", "feeding ball into hopper")),
-                                                                                launchThenRaise(pivot, outtake));
+                                                                                                aimAt(randomTarget, Math.PI / 2.0),
+                                                                                                outtake.feedBall(),
+                                                                                                launchThenRaise(pivot, outtake));
+                                                                        },
+                                                                        Set.of(swerve, pivot, intake, outtake)))
+                                                        .finallyDo(interrupted -> {
+                                                                swerve.stop();
+                                                                if (interrupted) {
+                                                                        // Cancelled mid run, so stop hopper and intake
+                                                                        CommandScheduler.getInstance()
+                                                                                        .schedule(intake.stop().withTimeout(0.1));
+                                                                        CommandScheduler.getInstance().schedule(outtake.stop());
+                                                                }
+                                                        })
+                                                        .withTimeout(SEARCH_TIMEOUT_S + BALL_SEQUENCE_TIMEOUT_S);
+                                },
+                                Set.of(swerve, pivot, intake, outtake))
+                                .repeatedly();
+        }
+
+        public Command driveToObjectAndPoint(
+                        Pivot pivot, Intake intake, Outtake outtake) {
+
+                return Commands.defer(
+                                () -> {
+                                        Translation2d lockedBall = snapshotDetectionField();
+                                        return Commands.sequence(
+                                                        lowerPivot(pivot),
+                                                        intake.intakeFast(),
+                                                        aimAt(lockedBall),
+                                                        driveStraightTo(lockedBall),
+                                                        intake.stop().withTimeout(0.1).andThen(flipUpThenLowerSlowly(pivot)),
+                                                        outtake.feedBall(),
+                                                        launchThenRaise(pivot, outtake))
+                                                        .finallyDo(interrupted -> swerve.stop())
+                                                        .withTimeout(BALL_SEQUENCE_TIMEOUT_S);
+                                },
+                                Set.of(swerve, pivot, intake, outtake));
+        }
+
+        public Command driveToObject(
+                        Pivot pivot, Intake intake, Outtake outtake) {
+                return Commands.defer(
+                                () -> {
+                                        Translation2d lockedBall = snapshotDetectionField();
+                                        return Commands.sequence(
+                                                        lowerPivot(pivot),
+                                                        intake.intakeFast(),
+                                                        driveStraightTo(lockedBall),
+                                                        intake.stop().withTimeout(0.1).andThen(flipUpThenLowerSlowly(pivot)),
+                                                        outtake.feedBall(),
+                                                        launchThenRaise(pivot, outtake))
+                                                        .finallyDo(interrupted -> swerve.stop())
+                                                        .withTimeout(BALL_SEQUENCE_TIMEOUT_S);
+                                },
+                                Set.of(swerve, pivot, intake, outtake));
+        }
+
+        private Command pickUpBall(Translation2d ball) {
+                return Commands.sequence(
+                                aimAt(ball),
+                                driveStraightTo(ball));
+        }
+
+        public Command cleanupFloor(Pivot pivot, Intake intake) {
+                return Commands.defer(
+                                () -> {
+                                        if (!Climber.isWithinFrame()) {
+                                                return Commands.none();
+                                        }
+
+                                        boolean[] noBallsLeft = { false };
+
+                                        Command nextBall = Commands.defer(
+                                                        () -> {
+                                                                Translation2d ball = closestDetectionField();
+                                                                if (ball != null) {
+                                                                        return pickUpBall(ball);
+                                                                }
+
+                                                                return Commands.run(
+                                                                                () -> swerve.runVelocity(
+                                                                                                new ChassisSpeeds(
+                                                                                                                0.0,
+                                                                                                                0.0,
+                                                                                                                SEARCH_SPIN_OMEGA_RAD_PER_SEC)),
+                                                                                swerve)
+                                                                                .until(() -> closestDetectionField() != null)
+                                                                                .withTimeout(CLEANUP_SEARCH_TIMEOUT_S)
+                                                                                .finallyDo(interrupted -> swerve.stop())
+                                                                                .andThen(Commands.defer(
+                                                                                                () -> {
+                                                                                                        Translation2d found = closestDetectionField();
+                                                                                                        if (found == null) {
+                                                                                                                noBallsLeft[0] = true;
+                                                                                                                return Commands.none();
+                                                                                                        }
+                                                                                                        return pickUpBall(found);
+                                                                                                },
+                                                                                                Set.of(swerve)));
+                                                        },
+                                                        Set.of(swerve));
+
+                                        return Commands.sequence(
+                                                        lowerPivot(pivot),
+                                                        intake.intakeFast(),
+                                                        nextBall
+                                                                        .repeatedly()
+                                                                        .until(() -> noBallsLeft[0]),
+                                                        intake.stop().withTimeout(0.1))
+                                                        .finallyDo(interrupted -> {
+                                                                swerve.stop();
+                                                                if (interrupted) {
+                                                                        CommandScheduler.getInstance()
+                                                                                        .schedule(intake.stop()
+                                                                                                                                        .withTimeout(0.1));
+                                                                }
+                                                        });
+                                },
+                                Set.of(swerve, pivot, intake));
+        }
+
+        public Command completeRun(Pivot pivot, Intake intake, Outtake outtake) {
+                return Commands.defer(
+                                () -> {
+                                        if (!Climber.isWithinFrame()) {
+                                                return Commands.none();
+                                        }
+
+                                        Pose2d startPose = swerve.getPose();
+
+                                        Command search = snapshotDetectionField() == null
+                                                        ? Commands.run(
+                                                                        () -> swerve.runVelocity(new ChassisSpeeds(
+                                                                                        0.0, 0.0, SEARCH_SPIN_OMEGA_RAD_PER_SEC)),
+                                                                        swerve)
+                                                                        .until(() -> snapshotDetectionField() != null)
+                                                                        .finallyDo(interrupted -> swerve.stop())
+                                                                        .withTimeout(SEARCH_TIMEOUT_S)
+                                                        : Commands.none();
+
+                                        return Commands.sequence(
+                                                        search,
+                                                        Commands.defer(
+                                                                        () -> {
+                                                                                Translation2d lockedBall = snapshotDetectionField();
+                                                                                if (lockedBall == null) {
+                                                                                        return Commands.none();
+                                                                                }
+
+                                                                                return Commands.sequence(
+                                                                                                lowerPivot(pivot),
+                                                                                                intake.intakeFast(),
+                                                                                                aimAt(lockedBall),
+                                                                                                driveStraightTo(lockedBall),
+                                                                                                intake.stop().withTimeout(0.1).andThen(flipUpThenLowerSlowly(pivot)),
+                                                                                                aimAt(startPose.getTranslation(), Math.PI / 2.0),
+                                                                                                outtake.feedBall(),
+                                                                                                launchThenRaise(pivot, outtake));
                                                                         },
                                                                         Set.of(swerve, pivot, intake, outtake)))
                                                         .finallyDo(interrupted -> swerve.stop())

@@ -227,21 +227,19 @@ public class RobotContainer {
 
         driveXbox.rightTrigger().onTrue(outtake.manualTuningLaunch()).onFalse(outtake.stop());
 
-        // OBJECT VISiON STUFF!!!!
+        // OBJECT VISiON STUFF!!!! (IT WORKS)
         driveXbox.leftTrigger()
             .whileTrue(objectVision.completeRun(pivot, intake, outtake))
             .onFalse(Commands.parallel(
                 intake.stop().withTimeout(0.1), outtake.stop()));
-        // driveXbox.rightBumper()
-        //     .whileTrue(objectVision.driveToObject(pivot, intake, outtake))
-        //     .onFalse(Commands.parallel(
-        //         intake.stop().withTimeout(0.1), outtake.stop()));
+
+        driveXbox.leftBumper().whileTrue(objectVision.continousObjectFollowCenter());
+
+        driveXbox.x().toggleOnTrue(objectVision.randomShotLoop(pivot, intake, outtake));
 
         driveXbox.povUp().onTrue(pivot.gotoStoredPos());
         driveXbox.povDown().onTrue(pivot.gotoCollectionPos());
 
-        // Hold the intake at zero while disabled so it cannot spin back up when the
-        // robot is re-enabled.
         new Trigger(DriverStation::isDisabled)
             .whileTrue(intake.stop().ignoringDisable(true));
 
