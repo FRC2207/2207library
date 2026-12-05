@@ -6,6 +6,7 @@ import org.littletonrobotics.junction.Logger;
 
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.ProfiledPIDController;
+import edu.wpi.first.math.filter.SlewRateLimiter;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Pose3d;
 import edu.wpi.first.math.geometry.Rotation2d;
@@ -317,48 +318,92 @@ public class ObjectVision extends SubsystemBase {
         }
 
         public Command continousObjectFollowCenter() {
+                SlewRateLimiter vxLimiter = new SlewRateLimiter(FOLLOW_MAX_DRIVE_ACCEL_MPS2);
+                SlewRateLimiter vyLimiter = new SlewRateLimiter(FOLLOW_MAX_DRIVE_ACCEL_MPS2);
+                SlewRateLimiter omegaLimiter = new SlewRateLimiter(FOLLOW_MAX_OMEGA_ACCEL_RAD_PER_SEC2);
+
+                Translation2d[] heldTarget = { null };
+                double[] heldTargetTime = { Double.NEGATIVE_INFINITY };
+
                 return Commands.run(
                                 () -> {
                                         Pose2d robotPose = swerve.getPose();
+                                        double now = Timer.getFPGATimestamp();
+
                                         Optional<Pose3d> targetField = visionIsFresh()
                                                         ? vision.getBestFieldPose(robotPose)
                                                         : Optional.empty();
 
-                                        if (targetField.isEmpty()) {
-                                                swerve.runVelocity(new ChassisSpeeds(
-                                                                0.0, 0.0, FOLLOW_SEARCH_SPIN_OMEGA_RAD_PER_SEC));
+                                        if (targetField.isPresent()) {
+                                                heldTarget[0] = targetField.get().toPose2d().getTranslation();
+                                                heldTargetTime[0] = now;
+                                        } else if (heldTarget[0] == null
+                                                        || now - heldTargetTime[0] > FOLLOW_TARGET_HOLD_S) {
+                                                heldTarget[0] = null;
+                                                double vx = vxLimiter.calculate(0.0);
+                                                double vy = vyLimiter.calculate(0.0);
+                                                double omega = omegaLimiter.calculate(
+                                                                FOLLOW_SEARCH_SPIN_OMEGA_RAD_PER_SEC);
+                                                swerve.runVelocity(new ChassisSpeeds(vx, vy, omega));
                                                 return;
                                         }
 
-                                        Pose2d targetRelative = targetField.get().toPose2d().relativeTo(robotPose);
+                                        Pose2d targetRelative = new Pose2d(heldTarget[0], Rotation2d.kZero)
+                                                        .relativeTo(robotPose);
                                         double forward = targetRelative.getX();
                                         double left = targetRelative.getY();
                                         double distance = Math.hypot(forward, left);
 
-                                        double centeringAngleRad = Math.atan2(
-                                                        left * Math.signum(forward), Math.abs(forward));
-
-                                        boolean insideLateralDeadband = Math.abs(left) <= FOLLOW_LATERAL_DEADBAND_M;
-                                        double omega = insideLateralDeadband
+                                        // Small deadbands remove sensor buzz without the old
+                                        // 17 cm snap when the ball crossed the edge.
+                                        double lateralError = Math.abs(left) <= FOLLOW_LATERAL_DEADBAND_M
                                                         ? 0.0
-                                                        : MathUtil.clamp(
-                                                                        FOLLOW_TURN_KP * centeringAngleRad,
-                                                                        -FOLLOW_MAX_OMEGA_RAD_PER_SEC,
-                                                                        FOLLOW_MAX_OMEGA_RAD_PER_SEC);
+                                                        : left;
+                                        double centeringAngleRad = Math.atan2(
+                                                        lateralError * Math.signum(forward), Math.abs(forward));
+
+                                        // Damping on the measured rotation and closing speed
+                                        // keeps the faster P gains from oscillating.
+                                        ChassisSpeeds measured = swerve.getChassisSpeeds();
+                                        double desiredOmega = MathUtil.clamp(
+                                                        FOLLOW_TURN_KP * centeringAngleRad
+                                                                        - FOLLOW_TURN_KD * measured.omegaRadiansPerSecond,
+                                                        -FOLLOW_MAX_OMEGA_RAD_PER_SEC,
+                                                        FOLLOW_MAX_OMEGA_RAD_PER_SEC);
 
                                         double distanceError = distance - FOLLOW_STANDOFF_M;
-                                        double speed = Math.abs(distanceError) <= FOLLOW_DISTANCE_DEADBAND_M
-                                                        ? 0.0
-                                                        : MathUtil.clamp(
-                                                                        FOLLOW_DRIVE_KP * distanceError,
-                                                                        -FOLLOW_MAX_REVERSE_SPEED_MPS,
-                                                                        FOLLOW_MAX_SPEED_MPS);
+                                        if (Math.abs(distanceError) <= FOLLOW_DISTANCE_DEADBAND_M) {
+                                                distanceError = 0.0;
+                                        }
 
-                                        double ux = distance > 0.0 ? forward / distance : 0.0;
+                                        double ux = distance > 0.0 ? forward / distance : 1.0;
                                         double uy = distance > 0.0 ? left / distance : 0.0;
-                                        swerve.runVelocity(new ChassisSpeeds(speed * ux, speed * uy, omega));
+                                        double closingSpeed = measured.vxMetersPerSecond * ux
+                                                        + measured.vyMetersPerSecond * uy;
+                                        double desiredSpeed = MathUtil.clamp(
+                                                        FOLLOW_DRIVE_KP * distanceError
+                                                                        - FOLLOW_DRIVE_KD * closingSpeed,
+                                                        -FOLLOW_MAX_REVERSE_SPEED_MPS,
+                                                        FOLLOW_MAX_SPEED_MPS);
+
+                                        // Slew limit every output so a dropped frame, a target
+                                        // switch, or the search spin cannot jerk the drivetrain.
+                                        double vx = vxLimiter.calculate(desiredSpeed * ux);
+                                        double vy = vyLimiter.calculate(desiredSpeed * uy);
+                                        double omega = omegaLimiter.calculate(desiredOmega);
+
+                                        swerve.runVelocity(new ChassisSpeeds(vx, vy, omega));
                                 },
                                 swerve)
+                                .beforeStarting(() -> {
+                                        heldTarget[0] = null;
+                                        heldTargetTime[0] = Double.NEGATIVE_INFINITY;
+
+                                        ChassisSpeeds measured = swerve.getChassisSpeeds();
+                                        vxLimiter.reset(measured.vxMetersPerSecond);
+                                        vyLimiter.reset(measured.vyMetersPerSecond);
+                                        omegaLimiter.reset(measured.omegaRadiansPerSecond);
+                                })
                                 .finallyDo(interrupted -> swerve.stop());
         }
 

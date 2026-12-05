@@ -44,13 +44,18 @@ public final class ObjectVisionConstants {
     public static final double RANDOM_LOOP_RETRY_DELAY_S = 0.5;
 
     public static final double FOLLOW_STANDOFF_M = 1;
-    public static final double FOLLOW_DISTANCE_DEADBAND_M = 0.2032;
-    public static final double FOLLOW_LATERAL_DEADBAND_M = 0.2032;
+    public static final double FOLLOW_DISTANCE_DEADBAND_M = 0.02;
+    public static final double FOLLOW_LATERAL_DEADBAND_M = 0.02;
     public static final double FOLLOW_TURN_KP = 2.0;
+    public static final double FOLLOW_TURN_KD = 0.2;
     public static final double FOLLOW_MAX_OMEGA_RAD_PER_SEC = 1.2;
+    public static final double FOLLOW_MAX_OMEGA_ACCEL_RAD_PER_SEC2 = 8.0;
     public static final double FOLLOW_DRIVE_KP = 1.0;
+    public static final double FOLLOW_DRIVE_KD = 0.1;
     public static final double FOLLOW_MAX_SPEED_MPS = 0.9;
     public static final double FOLLOW_MAX_REVERSE_SPEED_MPS = 0.4;
+    public static final double FOLLOW_MAX_DRIVE_ACCEL_MPS2 = 3.0;
+    public static final double FOLLOW_TARGET_HOLD_S = 0.15;
     public static final double FOLLOW_SEARCH_SPIN_OMEGA_RAD_PER_SEC = 2.0 * Math.PI / 5.0;
 
     public static final double TEST_TARGET_FORWARD_M = 0.5;

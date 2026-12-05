@@ -228,10 +228,11 @@ public class RobotContainer {
         driveXbox.rightTrigger().onTrue(outtake.manualTuningLaunch()).onFalse(outtake.stop());
 
         // OBJECT VISiON STUFF!!!! (IT WORKS)
-        driveXbox.leftTrigger()
-            .whileTrue(objectVision.completeRun(pivot, intake, outtake))
-            .onFalse(Commands.parallel(
-                intake.stop().withTimeout(0.1), outtake.stop()));
+        // driveXbox.leftTrigger()
+        //     .whileTrue(objectVision.completeRun(pivot, intake, outtake))
+        //     .onFalse(Commands.parallel(
+        //         intake.stop().withTimeout(0.1), outtake.stop()));
+        driveXbox.leftTrigger().whileTrue(objectVision.driveToObjectAndPoint(pivot, intake, outtake));
 
         driveXbox.leftBumper().whileTrue(objectVision.continousObjectFollowCenter());
 
