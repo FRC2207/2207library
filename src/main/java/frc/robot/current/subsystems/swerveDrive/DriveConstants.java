@@ -31,13 +31,13 @@ public class DriveConstants {
 
   // Zeroed rotation values for each module, see setup instructions
   public static final Rotation2d frontLeftZeroRotation =
-      new Rotation2d(Units.degreesToRadians(-80.32+180)); //36.85
+      new Rotation2d(119.36); //36.85
   public static final Rotation2d frontRightZeroRotation =
-      new Rotation2d(Units.degreesToRadians(86.29)); //106/11
+      new Rotation2d(-64.54); //106/11
   public static final Rotation2d backLeftZeroRotation =
-      new Rotation2d(Units.degreesToRadians(-117.71)); //70.16
+      new Rotation2d(168.68); //70.16
   public static final Rotation2d backRightZeroRotation =
-      new Rotation2d(Units.degreesToRadians(-37.94+180)); //118.33
+      new Rotation2d(138.89); //118.33
 
   public static final int frontLeftDriveCanId = 1;
   public static final int backLeftDriveCanId = 5;
@@ -57,7 +57,7 @@ public class DriveConstants {
   // Drive motor configuration
   public static final int driveMotorCurrentLimit = 50;
   public static final double wheelRadiusMeters = 0.038;
-  public static final double driveMotorReduction = (5.27); // Mk5i R3 gearing
+  public static final double driveMotorReduction = (6.75);
   public static final DCMotor driveGearbox = DCMotor.getNeoVortex(1);
 
   // Drive encoder configuration
@@ -80,9 +80,9 @@ public class DriveConstants {
   public static final double driveSimKv = 0.0789;
 
   // Turn motor configuration
-  public static final boolean turnInverted = false;
+  public static final boolean turnInverted = true;
   public static final int turnMotorCurrentLimit = 20;
-  public static final double turnMotorReduction = 26;
+  public static final double turnMotorReduction = (150/7);
   public static final DCMotor turnGearbox = DCMotor.getNeo550(1);
 
   // Turn encoder configuration
