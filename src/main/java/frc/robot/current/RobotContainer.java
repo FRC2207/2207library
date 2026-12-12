@@ -175,7 +175,7 @@ public class RobotContainer {
             drive,
             () -> movementMultiplier * driveXbox.getLeftY(),
             () -> movementMultiplier * driveXbox.getLeftX(),
-            () -> rotationMultiplier * - 0.75 * driveXbox.getRightX()));
+            () -> rotationMultiplier * -0.75 * driveXbox.getRightX()));
 
     // Reset gyro to 0° when B button is pressed
     driveXbox
@@ -186,6 +186,10 @@ public class RobotContainer {
                     new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
                 drive)
                 .ignoringDisable(true));
+
+    // Locks wheels in X configuration when X button is pressed            
+    driveXbox.x().onTrue(Commands.runOnce(drive::stopWithX, drive));
+
 
         // driveXbox.y().whileTrue(climber.climbMaxBoth());
         // driveXbox.a().whileTrue(climber.climbStowedBoth());

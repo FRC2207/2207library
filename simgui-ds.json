@@ -1,9 +1,4 @@
 {
-  "Keyboard 0 Settings": {
-    "window": {
-      "visible": true
-    }
-  },
   "keyboardJoysticks": [
     {
       "axisConfig": [
@@ -16,27 +11,19 @@
           "incKey": 83
         },
         {
-          "incKey": 53
-        },
-        {
-          "incKey": 54
-        },
-        {
-          "decKey": 263,
-          "incKey": 262
+          "decKey": 69,
+          "decayRate": 0.0,
+          "incKey": 82,
+          "keyRate": 0.009999999776482582
         }
       ],
-      "axisCount": 5,
-      "buttonCount": 8,
+      "axisCount": 3,
+      "buttonCount": 4,
       "buttonKeys": [
         90,
         88,
         67,
-        86,
-        51,
-        52,
-        49,
-        50
+        86
       ],
       "povConfig": [
         {
@@ -61,41 +48,24 @@
         {
           "decKey": 73,
           "incKey": 75
-        },
-        {
-          "incKey": 45
-        },
-        {
-          "incKey": 61
-        },
-        {
-          "decKey": 91,
-          "incKey": 93
         }
       ],
-      "axisCount": 5,
-      "buttonCount": 8,
+      "axisCount": 2,
+      "buttonCount": 4,
       "buttonKeys": [
-        78,
         77,
         44,
         46,
-        57,
-        48,
-        55,
-        56
+        47
       ],
-      "povConfig": [
-        {
-          "key0": 89,
-          "key180": 72
-        }
-      ],
-      "povCount": 1
+      "povCount": 0
     },
     {
       "axisConfig": [
-        {},
+        {
+          "decKey": 263,
+          "incKey": 262
+        },
         {
           "decKey": 265,
           "incKey": 264
@@ -121,10 +91,7 @@
   ],
   "robotJoysticks": [
     {
-      "guid": "Keyboard0"
-    },
-    {
-      "guid": "Keyboard1"
+      "guid": "0300000009120000544f000000020000"
     }
   ]
 }
