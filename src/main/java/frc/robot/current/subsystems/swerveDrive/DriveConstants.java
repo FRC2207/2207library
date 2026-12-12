@@ -57,7 +57,7 @@ public class DriveConstants {
   // Drive motor configuration
   public static final int driveMotorCurrentLimit = 50;
   public static final double wheelRadiusMeters = 0.038;
-  public static final double driveMotorReduction = (8.1429);
+  public static final double driveMotorReduction = (6.12);
   public static final DCMotor driveGearbox = DCMotor.getNeoVortex(1);
 
   // Drive encoder configuration
@@ -72,8 +72,8 @@ public class DriveConstants {
   public static final double driveKp = 0.0;
   public static final double driveKi = 0.0;
   public static final double driveKd = 0.0;
-  public static final double driveKs = 0.18817;
-  public static final double driveKv = 0.16517;
+  public static final double driveKs = 0.09903;
+  public static final double driveKv = 0.08621;
   public static final double driveSimP = 0.05;
   public static final double driveSimD = 0.0;
   public static final double driveSimKs = 0.0;
@@ -82,7 +82,7 @@ public class DriveConstants {
   // Turn motor configuration
   public static final boolean turnInverted = true;
   public static final int turnMotorCurrentLimit = 20;
-  public static final double turnMotorReduction = (6.746);
+  public static final double turnMotorReduction = (21.43);
   public static final DCMotor turnGearbox = DCMotor.getNeo550(1);
 
   // Turn encoder configuration
