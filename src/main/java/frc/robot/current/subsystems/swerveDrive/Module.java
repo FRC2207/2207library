@@ -62,12 +62,7 @@ public class Module {
     state.cosineScale(inputs.turnPosition);
 
     // Apply setpoints
-    if (state.speedMetersPerSecond == 0.0) {
-      // Neutral stops drive output instead of correcting residual wheel motion.
-      io.setDriveOpenLoop(0.0);
-    } else {
-      io.setDriveVelocity(state.speedMetersPerSecond / wheelRadiusMeters);
-    }
+    io.setDriveVelocity(state.speedMetersPerSecond / wheelRadiusMeters);
     io.setTurnPosition(state.angle);
   }
 
