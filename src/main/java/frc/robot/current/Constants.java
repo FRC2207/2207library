@@ -21,7 +21,7 @@ import edu.wpi.first.wpilibj.RobotBase;
 public final class Constants {
   public static final String fieldType = "welded";
 
-  public static final boolean isTuningMode = false;
+  public static final boolean isTuningMode = true;
 
   // The period for the main robot loop. Used for simulation.
   // 20ms is the default for FRC robots, and matches the default period of the

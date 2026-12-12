@@ -167,15 +167,15 @@ public class RobotContainer {
    */
   private void configureBindings() {
     // SPEED LIMITS
-    final double movementMultiplier = 0.25;
-    final double rotationMultiplier = 0.25;
+    final double movementMultiplier = 0.5;
+    final double rotationMultiplier = 0.5;
     
     drive.setDefaultCommand(
         DriveCommands.joystickDrive(
             drive,
-            () -> movementMultiplier * -driveXbox.getLeftY(),
-            () -> movementMultiplier * -driveXbox.getLeftX(),
-            () -> rotationMultiplier * -0.75 * driveXbox.getRightX()));
+            () -> movementMultiplier * driveXbox.getLeftY(),
+            () -> movementMultiplier * driveXbox.getLeftX(),
+            () -> rotationMultiplier * - 0.75 * driveXbox.getRightX()));
 
     // Reset gyro to 0° when B button is pressed
     driveXbox
@@ -199,8 +199,8 @@ public class RobotContainer {
    */
   public Command getAutonomousCommand() {
     // Change to null to prevent auto from running during demos
-    return null;
-    // return autoChooser.get();
+    // return null;
+    return autoChooser.get();
   }
 
   public Drive getDriveSubsystem() {

@@ -18,8 +18,8 @@ import edu.wpi.first.math.util.Units;
 public class DriveConstants {
   public static final double maxSpeedMetersPerSec = 6.858;
   public static final double odometryFrequency = 100.0; // Hz
-  public static final double trackWidth = Units.inchesToMeters(14.75);      // This is the robot's Y, but we needed to switch with wheelbase in order for it to spin properly
-  public static final double wheelBase = Units.inchesToMeters(29.75);       // This is the robot's X   ^^^^^^^^^^^^^^^^^^^^
+  public static final double trackWidth = Units.inchesToMeters(29.5);      // This is the robot's Y, but we needed to switch with wheelbase in order for it to spin properly
+  public static final double wheelBase = Units.inchesToMeters(29.5);       // This is the robot's X   ^^^^^^^^^^^^^^^^^^^^
   public static final double driveBaseRadius = Math.hypot(trackWidth / 2.0, wheelBase / 2.0);
   public static final Translation2d[] moduleTranslations =
       new Translation2d[] {
@@ -31,13 +31,13 @@ public class DriveConstants {
 
   // Zeroed rotation values for each module, see setup instructions
   public static final Rotation2d frontLeftZeroRotation =
-      new Rotation2d(119.36); //36.85
+      new Rotation2d(-1.05058); //36.85
   public static final Rotation2d frontRightZeroRotation =
-      new Rotation2d(-64.54); //106/11
+      new Rotation2d(2.05774); //106/11
   public static final Rotation2d backLeftZeroRotation =
-      new Rotation2d(168.68); //70.16
+      new Rotation2d(-0.13539); //70.16
   public static final Rotation2d backRightZeroRotation =
-      new Rotation2d(138.89); //118.33
+      new Rotation2d(-0.65735); //118.33
 
   public static final int frontLeftDriveCanId = 1;
   public static final int backLeftDriveCanId = 5;
@@ -57,7 +57,7 @@ public class DriveConstants {
   // Drive motor configuration
   public static final int driveMotorCurrentLimit = 50;
   public static final double wheelRadiusMeters = 0.038;
-  public static final double driveMotorReduction = (6.75);
+  public static final double driveMotorReduction = (8.1429);
   public static final DCMotor driveGearbox = DCMotor.getNeoVortex(1);
 
   // Drive encoder configuration
@@ -72,8 +72,8 @@ public class DriveConstants {
   public static final double driveKp = 0.0;
   public static final double driveKi = 0.0;
   public static final double driveKd = 0.0;
-  public static final double driveKs = 0.09903;
-  public static final double driveKv = 0.08621;
+  public static final double driveKs = 0.18817;
+  public static final double driveKv = 0.16517;
   public static final double driveSimP = 0.05;
   public static final double driveSimD = 0.0;
   public static final double driveSimKs = 0.0;
@@ -82,11 +82,11 @@ public class DriveConstants {
   // Turn motor configuration
   public static final boolean turnInverted = true;
   public static final int turnMotorCurrentLimit = 20;
-  public static final double turnMotorReduction = (150/7);
+  public static final double turnMotorReduction = (6.746);
   public static final DCMotor turnGearbox = DCMotor.getNeo550(1);
 
   // Turn encoder configuration
-  public static final boolean turnEncoderInverted = true;
+  public static final boolean turnEncoderInverted = false;
   public static final double turnEncoderPositionFactor =
       2 * Math.PI / turnMotorReduction; // Rotor Rotations -> Wheel Radians
   public static final double turnEncoderVelocityFactor =
