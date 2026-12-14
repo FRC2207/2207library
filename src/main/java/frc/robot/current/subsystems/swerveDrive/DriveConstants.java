@@ -56,7 +56,7 @@ public class DriveConstants {
 
   // Drive motor configuration
   public static final int driveMotorCurrentLimit = 50;
-  public static final double wheelRadiusMeters = 0.038;
+  public static final double wheelRadiusMeters = 0.055;
   public static final double driveMotorReduction = (6.12);
   public static final DCMotor driveGearbox = DCMotor.getNeoVortex(1);
 
@@ -72,8 +72,8 @@ public class DriveConstants {
   public static final double driveKp = 0.0;
   public static final double driveKi = 0.0;
   public static final double driveKd = 0.0;
-  public static final double driveKs = 0.09903;
-  public static final double driveKv = 0.08621;
+  public static final double driveKs = 0.17227;
+  public static final double driveKv = 0.12317;
   public static final double driveSimP = 0.05;
   public static final double driveSimD = 0.0;
   public static final double driveSimKs = 0.0;
@@ -95,7 +95,7 @@ public class DriveConstants {
   public static final double turnKp = 2.0;
   public static final double turnKi = 0.0;
   public static final double turnKd = 0.0;
- public static final double turnPositionToleranceRad = Units.degreesToRadians(0.75); //Deadband to stop motor oscillations in certain positions
+  public static final double turnPositionToleranceRad = Units.degreesToRadians(1.0); //Deadband to stop motor oscillations in certain positions
   public static final double turnSimP = 8.0;
   public static final double turnSimD = 0.0;
   public static final double turnPIDMinInput = 0; // Radians
