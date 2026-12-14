@@ -164,6 +164,7 @@ public class ModuleIOSpark implements ModuleIO {
         // using CANcoders for turning
         .positionWrappingEnabled(true)
         .positionWrappingInputRange(turnPIDMinInput, turnPIDMaxInput)
+        .allowedClosedLoopError(turnPositionToleranceRad, ClosedLoopSlot.kSlot0) //enable deadband for spark controller and motor encoder (not cancoder)
         .pid(turnKp, 0.0, turnKd);
     turnConfig
         .signals
