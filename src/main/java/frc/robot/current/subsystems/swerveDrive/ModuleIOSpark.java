@@ -11,8 +11,11 @@ import static frc.robot.current.subsystems.swerveDrive.DriveConstants.*;
 import static frc.robot.lib.util.SparkUtil.*;
 
 import com.ctre.phoenix6.hardware.CANcoder;
+import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.StatusSignal;
 import com.revrobotics.PersistMode;
 import com.revrobotics.RelativeEncoder;
+import com.revrobotics.REVLibError;
 import com.revrobotics.ResetMode;
 import com.revrobotics.spark.ClosedLoopSlot;
 import com.revrobotics.spark.FeedbackSensor;
@@ -24,7 +27,8 @@ import com.revrobotics.spark.SparkMax;
 import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
 import com.revrobotics.spark.config.SparkMaxConfig;
-import edu.wpi.first.math.MathUtil;
+import edu.wpi.first.units.measure.Angle;
+import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.math.filter.Debouncer;
 import edu.wpi.first.math.geometry.Rotation2d;
 import java.util.Queue;
@@ -32,8 +36,7 @@ import java.util.function.DoubleSupplier;
 import java.util.Arrays;
 
 /**
- * Module IO implementation for Spark Flex drive motor controller, Spark Max turn motor controller,
- * and duty cycle absolute encoder.
+ * Module IO implementation for SPARK MAX controllers and CANcoder steering feedback.
  */
 public class ModuleIOSpark implements ModuleIO {
   private final Rotation2d zeroRotation;
@@ -42,14 +45,17 @@ public class ModuleIOSpark implements ModuleIO {
   private final SparkBase driveSpark;
   private final SparkBase turnSpark;
   private final RelativeEncoder driveEncoder;
-  private final RelativeEncoder
-      turnEncoder; // changed from AbsoluteEncoder to RelativeEncoder since we are using CANcoders
-  // for turning
-
-  private CANcoder customEncoder;
+  private final RelativeEncoder turnEncoder;
+  private boolean turnEncoderInitialized;
+  private boolean usingMotorEncoder;
+  private final CANcoder customEncoder;
+  private final StatusSignal<Angle> turnPosition;
+  private final StatusSignal<AngularVelocity> turnVelocity;
+  private static final double MAX_ENCODER_AGE_SECONDS = 0.1;
   // Closed loop controllers
   private final SparkClosedLoopController driveController;
-  private final SparkClosedLoopController turnController;
+  private final CANcoderTurnController turnController = new CANcoderTurnController();
+  private Rotation2d turnSetpoint;
 
   // Queue inputs from odometry thread
   private final Queue<Double> timestampQueue;
@@ -105,11 +111,11 @@ public class ModuleIOSpark implements ModuleIO {
               default -> 0;
             });
     driveEncoder = driveSpark.getEncoder();
-    turnEncoder =
-        turnSpark.getEncoder(); // changed from getAbsoluteEncoder to getEncoder since we are using
-    // CANcoders for turning
+    turnEncoder = turnSpark.getEncoder();
+    turnPosition = customEncoder.getAbsolutePosition();
+    turnVelocity = customEncoder.getVelocity();
+    BaseStatusSignal.setUpdateFrequencyForAll(odometryFrequency, turnPosition, turnVelocity);
     driveController = driveSpark.getClosedLoopController();
-    turnController = turnSpark.getClosedLoopController();
 
     // Configure drive motor
     var driveConfig = new SparkMaxConfig();
@@ -157,16 +163,6 @@ public class ModuleIOSpark implements ModuleIO {
         .velocityConversionFactor(turnEncoderVelocityFactor)
         .uvwAverageDepth(2);
     turnConfig
-        .closedLoop
-        .feedbackSensor(
-            FeedbackSensor
-                .kPrimaryEncoder) // changed from kAbsoluteEncoder to kPrimaryEncoder since we are
-        // using CANcoders for turning
-        .positionWrappingEnabled(true)
-        .positionWrappingInputRange(turnPIDMinInput, turnPIDMaxInput)
-        .allowedClosedLoopError(turnPositionToleranceRad, ClosedLoopSlot.kSlot0) //enable deadband for spark controller and motor encoder (not cancoder)
-        .pid(turnKp, 0.0, turnKd);
-    turnConfig
         .signals
         .primaryEncoderPositionAlwaysOn(true)
         .primaryEncoderPositionPeriodMs((int) (1000.0 / odometryFrequency))
@@ -181,19 +177,19 @@ public class ModuleIOSpark implements ModuleIO {
         () ->
             turnSpark.configure(
                 turnConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters));
-    tryUntilOk(
-        turnSpark,
-        5,
-        () ->
-            turnEncoder.setPosition(
-                customEncoder.getAbsolutePosition().getValueAsDouble() * 2.0 * Math.PI));
-
+    turnPosition.waitForUpdate(MAX_ENCODER_AGE_SECONDS);
+    initializeTurnEncoder();
     // Create odometry queues
     timestampQueue = SparkOdometryThread.getInstance().makeTimestampQueue();
     drivePositionQueue =
         SparkOdometryThread.getInstance().registerSignal(driveSpark, driveEncoder::getPosition);
+    // A separate signal cache avoids sharing mutable Phoenix status data with the odometry thread.
+    var odometryTurnPosition = turnPosition.clone();
     turnPositionQueue =
-        SparkOdometryThread.getInstance().registerSignal(turnSpark, turnEncoder::getPosition);
+        SparkOdometryThread.getInstance().registerSignal(() -> {
+          odometryTurnPosition.refresh();
+          return readTurnPosition(odometryTurnPosition);
+        });
   }
 
   @Override
@@ -211,17 +207,46 @@ public class ModuleIOSpark implements ModuleIO {
 
     // Update turn inputs
     sparkStickyFault = false;
-    ifOk(
-        turnSpark,
-        turnEncoder::getPosition,
-        (value) -> inputs.turnPosition = new Rotation2d(value).minus(zeroRotation));
-    ifOk(turnSpark, turnEncoder::getVelocity, (value) -> inputs.turnVelocityRadPerSec = value);
+    BaseStatusSignal.refreshAll(turnPosition, turnVelocity);
+    initializeTurnEncoder();
+    boolean cancoderValid = isPositionValid(turnPosition);
+    double measuredAngle = readTurnPosition(turnPosition);
+    boolean encoderValid = Double.isFinite(measuredAngle);
+    boolean useMotorEncoder = !cancoderValid && encoderValid;
+    if (useMotorEncoder != usingMotorEncoder) {
+      turnController.reset();
+    }
+    usingMotorEncoder = useMotorEncoder;
+    inputs.turnUsingMotorEncoder = usingMotorEncoder;
+    inputs.turnCANcoderConnected = cancoderValid;
+    if (encoderValid) {
+      inputs.turnPosition = new Rotation2d(measuredAngle).minus(zeroRotation);
+    } else {
+      turnController.reset();
+      turnSpark.setVoltage(0.0);
+    }
+    inputs.turnVelocityRadPerSec = 0.0;
+    if (usingMotorEncoder) {
+      ifOk(turnSpark, turnEncoder::getVelocity, value -> inputs.turnVelocityRadPerSec = value);
+    } else if (cancoderValid && turnVelocity.getStatus().isOK()
+        && turnVelocity.getTimestamp().getLatency() <= MAX_ENCODER_AGE_SECONDS) {
+      inputs.turnVelocityRadPerSec = turnVelocity.getValueAsDouble() * 2.0 * Math.PI;
+    }
     ifOk(
         turnSpark,
         new DoubleSupplier[] {turnSpark::getAppliedOutput, turnSpark::getBusVoltage},
         (values) -> inputs.turnAppliedVolts = values[0] * values[1]);
     ifOk(turnSpark, turnSpark::getOutputCurrent, (value) -> inputs.turnCurrentAmps = value);
-    inputs.turnConnected = turnConnectedDebounce.calculate(!sparkStickyFault);
+    if (sparkStickyFault) {
+      turnEncoderInitialized = false;
+    }
+    inputs.turnConnected = turnConnectedDebounce.calculate(!sparkStickyFault && encoderValid);
+    if (turnSetpoint != null) {
+      // Run once per robot cycle, including while holding the last requested angle.
+      double targetAngle = turnSetpoint.plus(zeroRotation).getRadians();
+      // Existing gains are duty cycle per radian, with 12 V SPARK voltage compensation.
+      turnSpark.set(turnController.calculate(measuredAngle, targetAngle, encoderValid));
+    }
 
     // Update odometry inputs
     // Drain timestampQueue into timestampBuf (avoid stream + lambda)
@@ -260,6 +285,8 @@ public class ModuleIOSpark implements ModuleIO {
 
   @Override
   public void setTurnOpenLoop(double output) {
+    turnSetpoint = null;
+    turnController.reset();
     turnSpark.setVoltage(output);
   }
 
@@ -276,9 +303,49 @@ public class ModuleIOSpark implements ModuleIO {
 
   @Override
   public void setTurnPosition(Rotation2d rotation) {
-    double setpoint =
-        MathUtil.inputModulus(
-            rotation.plus(zeroRotation).getRadians(), turnPIDMinInput, turnPIDMaxInput);
-    turnController.setSetpoint(setpoint, ControlType.kPosition);
+    turnSetpoint = rotation;
+  }
+
+  private static boolean isPositionValid(StatusSignal<Angle> position) {
+    return position.getStatus().isOK()
+        && position.getTimestamp().getLatency() <= MAX_ENCODER_AGE_SECONDS
+        && Double.isFinite(position.getValueAsDouble());
+  }
+
+  private void initializeTurnEncoder() {
+    checkTurnEncoderReference();
+    if (turnEncoderInitialized || !isPositionValid(turnPosition)) {
+      return;
+    }
+    // Retry on subsequent cycles if CANcoder or SPARK was unavailable during startup.
+    double absoluteRadians = turnPosition.getValueAsDouble() * 2.0 * Math.PI;
+    if (turnEncoder.setPosition(absoluteRadians) == REVLibError.kOk) {
+      // Acknowledge the reset only after restoring the relative encoder reference.
+      turnEncoderInitialized = turnSpark.clearFaults() == REVLibError.kOk;
+    }
+  }
+
+  private void checkTurnEncoderReference() {
+    var warnings = turnSpark.getStickyWarnings();
+    if (turnSpark.getLastError() != REVLibError.kOk || warnings.hasReset) {
+      turnEncoderInitialized = false;
+    }
+  }
+
+  private double readTurnPosition(StatusSignal<Angle> absolutePosition) {
+    if (isPositionValid(absolutePosition)) {
+      return absolutePosition.getValueAsDouble() * 2.0 * Math.PI;
+    }
+    checkTurnEncoderReference();
+    if (!turnEncoderInitialized) {
+      return Double.NaN;
+    }
+    double motorPosition = turnEncoder.getPosition();
+    if (turnSpark.getLastError() != REVLibError.kOk || !Double.isFinite(motorPosition)) {
+      // A lost SPARK may have rebooted and lost the relative encoder reference.
+      turnEncoderInitialized = false;
+      return Double.NaN;
+    }
+    return motorPosition;
   }
 }

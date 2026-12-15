@@ -36,6 +36,7 @@ public class SparkOdometryThread {
 
   // Reusable buffer to avoid allocating a sparkValues array on every run()
   private double[] sparkValuesBuf = new double[8]; // start small; will grow as needed
+  private double[] genericValuesBuf = new double[8];
 
   public static SparkOdometryThread getInstance() {
     if (instance == null) {
@@ -114,13 +115,23 @@ public class SparkOdometryThread {
         }
       }
 
+      if (genericValuesBuf.length < genericSignals.size()) {
+        genericValuesBuf = new double[genericSignals.size()];
+      }
+      // Generic sensors return NaN when feedback is unavailable. Drop the entire sample
+      // so timestamps and every module's drive/steering queues remain aligned.
+      for (int i = 0; i < genericSignals.size(); i++) {
+        genericValuesBuf[i] = genericSignals.get(i).getAsDouble();
+        isValid &= Double.isFinite(genericValuesBuf[i]);
+      }
+
       // If valid, add values to queues
       if (isValid) {
         for (int i = 0; i < sparkQueues.size(); i++) {
           sparkQueues.get(i).offer(sparkValuesBuf[i]);
         }
         for (int i = 0; i < genericSignals.size(); i++) {
-          genericQueues.get(i).offer(genericSignals.get(i).getAsDouble());
+          genericQueues.get(i).offer(genericValuesBuf[i]);
         }
         for (int i = 0; i < timestampQueues.size(); i++) {
           timestampQueues.get(i).offer(timestamp);
