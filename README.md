@@ -5,5 +5,5 @@ Features:
 - [RoboRoute](https://github.com/FRC2207/RoboRoute) On-the-fly path drawing using an android tablet
 - Advantage Kit Logging
 - PathPlanner Pathfinding
-- Object Detection using iSpy (https://github.com/aidan-j532/iSpy-FRC)
+- Object Detection using [iSpy](https://github.com/aidan-j532/iSpy-FRC)
 - PhotonVision Apriltag Localization
