@@ -1,7 +1,5 @@
 package frc.robot.lib.leds;
 
-import org.wpilib.math.util.MathUtil;
-
 /**
  * This is the controller for all needs regarding LEDs. Once you create your LED
  * object, you must create sections using {@link LedController#addSection} in
