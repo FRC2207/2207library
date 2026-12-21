@@ -13,7 +13,7 @@ import com.revrobotics.spark.SparkClosedLoopController;
 import com.revrobotics.spark.SparkFlex;
 import com.revrobotics.spark.config.SparkBaseConfig;
 
-import edu.wpi.first.math.MathUtil;
+import org.wpilib.math.util.MathUtil;
 
 public class MotorIOSpark implements MotorControllerIO {
     private final SparkBase motor;
@@ -34,7 +34,7 @@ public class MotorIOSpark implements MotorControllerIO {
     }
 
     /**
-     * External encoders often require a board, which is either in Absolute or Alternate mode. Built-in Encoder is always relative
+     * External encoders often require a board, which is either in Absolute or Alternate mode. Built-in QuadratureEncoder is always relative
      */
     public enum EncoderType {
         EXTERNAL_ABSOLUTE,
@@ -99,7 +99,7 @@ public class MotorIOSpark implements MotorControllerIO {
         inputs.motorCurrentAmps = getCurrent();
         inputs.motorTemp = getMotorTemp();
 
-        inputs.velocityRadsPerSec = getVelocityRadPerSec();
+        inputs.velocityRadsPerSec = getVelocity();
         inputs.velocityRotationPerMinute = getVelocityRPM();
 
         inputs.positionDegrees = getPostiionDegrees();
@@ -121,13 +121,13 @@ public class MotorIOSpark implements MotorControllerIO {
     @Override
     /** Sets the motor percentage from -1 to 1 */
     public void setMotorPercent(double percent) {
-        percent = MathUtil.clamp(percent, -1, 1);
+        percent = Math.clamp(percent, -1, 1);
         motor.set(percent);
     }
 
     @Override
     public void setMotorVoltage(double voltage) {
-        voltage = MathUtil.clamp(voltage, -12, 12);
+        voltage = Math.clamp(voltage, -12, 12);
         motor.setVoltage(voltage);
     }
 
@@ -147,7 +147,7 @@ public class MotorIOSpark implements MotorControllerIO {
     }
 
     @Override
-    public double getVelocityRadPerSec() {
+    public double getVelocity() {
         return getVelocity() * ((2 * Math.PI) / 60);
     }
 
@@ -173,19 +173,19 @@ public class MotorIOSpark implements MotorControllerIO {
 
     @Override
     public void setPositionDegrees(double degrees) {
-        double clampDegrees = MathUtil.clamp(degrees, -360, 360);
+        double clampDegrees = Math.clamp(degrees, -360, 360);
         closedLoopController.setSetpoint(clampDegrees / 360, SparkBase.ControlType.kPosition);
     }
 
     @Override
     public void setPositionRadians(double radians) {
-        double clampRadians = MathUtil.clamp(radians, -2 * Math.PI, 2 * Math.PI);
+        double clampRadians = Math.clamp(radians, -2 * Math.PI, 2 * Math.PI);
         closedLoopController.setSetpoint(clampRadians / (2 * Math.PI), SparkBase.ControlType.kPosition);
     }
 
     @Override
     public void setPositionRotations(double rotations) {
-        double clampRotations = MathUtil.clamp(rotations, -1, 1);
+        double clampRotations = Math.clamp(rotations, -1, 1);
         closedLoopController.setSetpoint(clampRotations, SparkBase.ControlType.kPosition);
     }
 
@@ -210,17 +210,17 @@ public class MotorIOSpark implements MotorControllerIO {
 
         switch (motorModel) {
             case Vortex:
-                clampSpeed = MathUtil.clamp(speed, -6784, 6784);
+                clampSpeed = Math.clamp(speed, -6784, 6784);
                 break;
             case NeoV1:
             case NeoV2:
-                clampSpeed = MathUtil.clamp(speed, -5676, 5676);
+                clampSpeed = Math.clamp(speed, -5676, 5676);
                 break;
             case Neo550:
-                clampSpeed = MathUtil.clamp(speed, -11000, 11000);
+                clampSpeed = Math.clamp(speed, -11000, 11000);
                 break;
             default:
-                clampSpeed = MathUtil.clamp(speed, -5676, 5676); // The lowest empirical stall torque of a rev motor as
+                clampSpeed = Math.clamp(speed, -5676, 5676); // The lowest empirical stall torque of a rev motor as
                                                                      // of 2026
         }
 

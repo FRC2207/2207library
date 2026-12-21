@@ -7,14 +7,14 @@
 
 package frc.robot.lib.util;
 
-import edu.wpi.first.math.Matrix;
-import edu.wpi.first.math.Nat;
-import edu.wpi.first.math.VecBuilder;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Twist2d;
-import edu.wpi.first.math.numbers.N1;
-import edu.wpi.first.math.numbers.N3;
-import edu.wpi.first.wpilibj.Timer;
+import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.util.Nat;
+import org.wpilib.math.linalg.VecBuilder;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Twist2d;
+import org.wpilib.math.numbers.N1;
+import org.wpilib.math.numbers.N3;
+import org.wpilib.system.Timer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -103,7 +103,7 @@ public class PoseEstimator {
   private void update() {
     // Clear old data and update base pose
     while (updates.size() > 1
-        && updates.firstKey() < Timer.getFPGATimestamp() - historyLengthSecs) {
+        && updates.firstKey() < Timer.getMonotonicTimestamp() - historyLengthSecs) {
       var update = updates.pollFirstEntry();
       basePose = update.getValue().apply(basePose, q);
     }
@@ -127,7 +127,7 @@ public class PoseEstimator {
       // Apply vision updates
       for (var visionUpdate : visionUpdates) {
         // Calculate Kalman gains based on std devs
-        // (https://github.com/wpilibsuite/allwpilib/blob/main/wpimath/src/main/java/edu/wpi/first/math/estimator/)
+        // (https://github.com/wpilibsuite/allwpilib/blob/main/wpimath/src/main/java/org.wpilib.math/estimator/)
         Matrix<N3, N3> visionK = new Matrix<>(Nat.N3(), Nat.N3());
         var r = new double[3];
         for (int i = 0; i < 3; ++i) {

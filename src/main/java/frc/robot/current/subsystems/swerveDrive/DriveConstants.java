@@ -10,16 +10,16 @@ package frc.robot.current.subsystems.swerveDrive;
 import com.pathplanner.lib.config.ModuleConfig;
 import com.pathplanner.lib.config.RobotConfig;
 
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.system.plant.DCMotor;
-import edu.wpi.first.math.util.Units;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.system.DCMotor;
+import org.wpilib.math.util.UnitConversions;
 
 public class DriveConstants {
   public static final double maxSpeedMetersPerSec = 6.858;
   public static final double odometryFrequency = 100.0; // Hz
-  public static final double trackWidth = Units.inchesToMeters(29.5);      // This is the robot's Y, but we needed to switch with wheelbase in order for it to spin properly
-  public static final double wheelBase = Units.inchesToMeters(29.5);       // This is the robot's X   ^^^^^^^^^^^^^^^^^^^^
+  public static final double trackWidth = UnitConversions.inchesToMeters(29.5);      // This is the robot's Y, but we needed to switch with wheelbase in order for it to spin properly
+  public static final double wheelBase = UnitConversions.inchesToMeters(29.5);       // This is the robot's X   ^^^^^^^^^^^^^^^^^^^^
   public static final double driveBaseRadius = Math.hypot(trackWidth / 2.0, wheelBase / 2.0);
   public static final Translation2d[] moduleTranslations =
       new Translation2d[] {
@@ -95,7 +95,7 @@ public class DriveConstants {
   public static final double turnKp = 2.0;
   public static final double turnKi = 0.0;
   public static final double turnKd = 0.0;
-  public static final double turnPositionToleranceRad = Units.degreesToRadians(1.0); //Deadband to stop motor oscillations in certain positions
+  public static final double turnPositionToleranceRad = UnitConversions.degreesToRadians(1.0); //Deadband to stop motor oscillations in certain positions
   public static final double turnSimP = 8.0;
   public static final double turnSimD = 0.0;
   public static final double turnPIDMinInput = 0; // Radians

@@ -1,8 +1,8 @@
 package frc.robot.lib.ObjectVision;
 import java.nio.ByteBuffer;
 
-import edu.wpi.first.util.struct.Struct;
-import edu.wpi.first.util.struct.StructSerializable;
+import org.wpilib.util.struct.Struct;
+import org.wpilib.util.struct.StructSerializable;
 
 public class ObjectStruct implements StructSerializable {
     public float x;

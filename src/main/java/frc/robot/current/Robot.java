@@ -13,9 +13,9 @@ import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 
 import com.pathplanner.lib.pathfinding.Pathfinding;
 
-import edu.wpi.first.net.PortForwarder;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import org.wpilib.net.PortForwarder;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.CommandScheduler;
 import frc.robot.lib.util.LocalADStarAK;
 
 /**
@@ -94,7 +94,7 @@ public class Robot extends LoggedRobot {
 
   /** This function is called once each time the robot enters Disabled mode. */
   @Override
-  public void disabledInit() {
+  public void disabledStart() {
   }
 
   @Override
@@ -106,7 +106,7 @@ public class Robot extends LoggedRobot {
    * {@link RobotContainer} class.
    */
   @Override
-  public void autonomousInit() {
+  public void autonomousStart() {
     m_autonomousCommand = m_robotContainer.getAutonomousCommand();
 
     // schedule the autonomous command (example)
@@ -122,7 +122,7 @@ public class Robot extends LoggedRobot {
   }
 
   @Override
-  public void teleopInit() {
+  public void teleopStart() {
     // This makes sure that the autonomous stops running when
     // teleop starts running. If you want the autonomous to
     // continue until interrupted by another command, remove
@@ -138,19 +138,19 @@ public class Robot extends LoggedRobot {
   }
 
   @Override
-  public void testInit() {
+  public void utilityStart() {
     // Cancels all running commands at the start of test mode.
     CommandScheduler.getInstance().cancelAll();
   }
 
   /** This function is called periodically during test mode. */
   @Override
-  public void testPeriodic() {
+  public void utilityPeriodic() {
   }
 
   /** This function is called once when the robot is first started up. */
   @Override
-  public void simulationInit() {
+  public void simulationStart() {
   }
 
   /** This function is called periodically whilst in simulation. */

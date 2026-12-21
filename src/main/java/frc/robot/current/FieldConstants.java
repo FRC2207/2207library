@@ -7,14 +7,14 @@
 
 package frc.robot.current;
 
-import static edu.wpi.first.apriltag.AprilTagFields.k2026RebuiltWelded;
+import static org.wpilib.fields.Fields.FRC_2026_REBUILT_WELDED;
 import java.io.IOException;
 
-import edu.wpi.first.apriltag.AprilTagFieldLayout;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.util.Units;
+import org.wpilib.fields.Field;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.util.UnitConversions;
 
 /**
  * Contains various field dimensions and useful reference points. Dimensions are
@@ -32,11 +32,11 @@ import edu.wpi.first.math.util.Units;
  * Width refers to the <i>y</i> direction (as described by wpilib)
  */
 public class FieldConstants {
-  public static double fieldLength = Units.inchesToMeters(651.22);
-  public static double fieldWidth = Units.inchesToMeters(317.7);
-  public static double neutralLine = Units.inchesToMeters(157.06);
-  public static double trenchCenterOffset = Units.inchesToMeters(25.62);
-  public static double trenchX = Units.inchesToMeters(181.56);
+  public static double fieldLength = UnitConversions.inchesToMeters(651.22);
+  public static double fieldWidth = UnitConversions.inchesToMeters(317.7);
+  public static double neutralLine = UnitConversions.inchesToMeters(157.06);
+  public static double trenchCenterOffset = UnitConversions.inchesToMeters(25.62);
+  public static double trenchX = UnitConversions.inchesToMeters(181.56);
 
   /** The centers of the blue alliance elements */
   public static final class Elements {
@@ -88,12 +88,12 @@ public class FieldConstants {
       trenchCenterOffset);
   }
 
-  public static double aprilTagWidth = Units.inchesToMeters(6.50);
-  public static AprilTagFieldLayout aprilTags;
+  public static double aprilTagWidth = UnitConversions.inchesToMeters(6.50);
+  public static Field aprilTags;
 
   static {
     try {
-      aprilTags = AprilTagFieldLayout.loadFromResource(k2026RebuiltWelded.m_resourceFile);
+      aprilTags = Field.loadFromResource(k2026RebuiltWelded.m_resourceFile);
     } catch (IOException e) {
       throw new RuntimeException(e);
     }
@@ -102,6 +102,6 @@ public class FieldConstants {
   public static Pose2d SimBlueStartingPose = 
       new Pose2d(
         new Translation2d(2.75, 4.5),            // ~1.9 meters in front of the hub and just off center
-        new Rotation2d(Units.degreesToRadians(-20))  // rotated to face the hub
+        new Rotation2d(UnitConversions.degreesToRadians(-20))  // rotated to face the hub
     );
 }

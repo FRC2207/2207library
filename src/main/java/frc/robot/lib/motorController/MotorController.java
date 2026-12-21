@@ -2,7 +2,7 @@ package frc.robot.lib.motorController;
 
 import org.littletonrobotics.junction.Logger;
 
-//import edu.wpi.first.wpilibj2.command.SubsystemBase;
+//import org.wpilib.command2.SubsystemBase;
 
 public class MotorController{
     private MotorControllerIO io;
@@ -74,8 +74,8 @@ public class MotorController{
      * 
      * @return The velocity of the motor in <strong> radians per second
      */
-    public double getVelocityRadPerSec(){
-        return io.getVelocityRadPerSec();
+    public double getVelocity(){
+        return io.getVelocity();
     }
 
     /**

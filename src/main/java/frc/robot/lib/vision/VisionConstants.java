@@ -7,16 +7,16 @@
 
 package frc.robot.lib.vision;
 
-import edu.wpi.first.apriltag.AprilTagFieldLayout;
-import edu.wpi.first.apriltag.AprilTagFields;
-import edu.wpi.first.math.geometry.Rotation3d;
-import edu.wpi.first.math.geometry.Transform3d;
-import edu.wpi.first.math.util.Units;
+import org.wpilib.fields.Field;
+import org.wpilib.fields.Fields;
+import org.wpilib.math.geometry.Rotation3d;
+import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.math.util.UnitConversions;
 
 public class VisionConstants {
   // AprilTag layout
-  public static AprilTagFieldLayout aprilTagLayout =
-      AprilTagFieldLayout.loadField(AprilTagFields.kDefaultField);
+  public static Field aprilTagLayout =
+      Field.loadField(Fields.DEFAULT_FIELD);
 
   // Camera names, must match names configured on coprocessor
   public static String camera0Name = "FRCamera";
@@ -29,31 +29,31 @@ public class VisionConstants {
   // FRCamera
     public static Transform3d robotToCamera0 =
       new Transform3d(
-      Units.inchesToMeters(7.003), 
-      Units.inchesToMeters(-16.934), 
-      Units.inchesToMeters(7.9), 
-      new Rotation3d(0.0, Units.degreesToRadians(45), Units.degreesToRadians(-90)));
+      UnitConversions.inchesToMeters(7.003), 
+      UnitConversions.inchesToMeters(-16.934), 
+      UnitConversions.inchesToMeters(7.9), 
+      new Rotation3d(0.0, UnitConversions.degreesToRadians(45), UnitConversions.degreesToRadians(-90)));
     // BRCamera
     public static Transform3d robotToCamera1 =
       new Transform3d(
-      Units.inchesToMeters(-6.997), 
-      Units.inchesToMeters(-16.047), 
-      Units.inchesToMeters(7.9), 
-      new Rotation3d(0.0, Units.degreesToRadians(10), Units.degreesToRadians(-90)));
+      UnitConversions.inchesToMeters(-6.997), 
+      UnitConversions.inchesToMeters(-16.047), 
+      UnitConversions.inchesToMeters(7.9), 
+      new Rotation3d(0.0, UnitConversions.degreesToRadians(10), UnitConversions.degreesToRadians(-90)));
     // BLSideCamera
       public static Transform3d robotToCamera2 =
       new Transform3d(
-      Units.inchesToMeters(-6.999), 
-      Units.inchesToMeters(16.398), 
-      Units.inchesToMeters(7.9), 
-      new Rotation3d(0.0, Units.degreesToRadians(10), Units.degreesToRadians(90)));
+      UnitConversions.inchesToMeters(-6.999), 
+      UnitConversions.inchesToMeters(16.398), 
+      UnitConversions.inchesToMeters(7.9), 
+      new Rotation3d(0.0, UnitConversions.degreesToRadians(10), UnitConversions.degreesToRadians(90)));
     // BLBackCamera
       public static Transform3d robotToCamera3 =
       new Transform3d(
-      Units.inchesToMeters(-8.845), 
-      Units.inchesToMeters(14.499), 
-      Units.inchesToMeters(7.9), 
-      new Rotation3d(0.0, Units.degreesToRadians(10), Units.degreesToRadians(180)));
+      UnitConversions.inchesToMeters(-8.845), 
+      UnitConversions.inchesToMeters(14.499), 
+      UnitConversions.inchesToMeters(7.9), 
+      new Rotation3d(0.0, UnitConversions.degreesToRadians(10), UnitConversions.degreesToRadians(180)));
 
   // Basic filtering thresholds
   public static double maxAmbiguity = 0.3;

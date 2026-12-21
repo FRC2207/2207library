@@ -1,10 +1,10 @@
 package frc.robot.lib.motorController;
 
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.system.plant.DCMotor;
-import edu.wpi.first.math.system.plant.LinearSystemId;
-import edu.wpi.first.wpilibj.simulation.DCMotorSim;
+import org.wpilib.math.util.MathUtil;
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.system.DCMotor;
+import org.wpilib.math.system.Models;
+import org.wpilib.simulation.DCMotorSim;
 import frc.robot.current.Constants;
 
 public class MotorIOSim implements MotorControllerIO {
@@ -60,16 +60,16 @@ public class MotorIOSim implements MotorControllerIO {
                 dcMotor = DCMotor.getNeoVortex(1);
                 break;
             case NeoV1:
-                dcMotor = DCMotor.getNEO(1);
+                dcMotor = DCMotor.getNeo(1);
                 break;
             case NeoV2:
-                dcMotor = DCMotor.getNEO(1);
+                dcMotor = DCMotor.getNeo(1);
                 break;
             default:
-                dcMotor = DCMotor.getNEO(1);
+                dcMotor = DCMotor.getNeo(1);
                 break;
         }
-        motorSim = new DCMotorSim(LinearSystemId.createDCMotorSystem(dcMotor, kMomentOfInertia, gearReduction),
+        motorSim = new DCMotorSim(Models.angularPositionFromPhysicalConstants(dcMotor, kMomentOfInertia, gearReduction),
                 dcMotor);
 
         // The base setpoint unit for this implementaions is Rotations
@@ -95,7 +95,7 @@ public class MotorIOSim implements MotorControllerIO {
                 pidController.reset();
                 break;
         }
-        clampedAppliedVolts = MathUtil.clamp(internalAppliedVolts,-12.0, 12.0);
+        clampedAppliedVolts = Math.clamp(internalAppliedVolts,-12.0, 12.0);
 
         motorSim.setInputVoltage(clampedAppliedVolts);
         motorSim.update(Constants.loopPeriodSecs);
@@ -104,7 +104,7 @@ public class MotorIOSim implements MotorControllerIO {
         inputs.motorCurrentAmps = getCurrent();
         inputs.motorTemp = 0.0;
 
-        inputs.velocityRadsPerSec = getVelocityRadPerSec();
+        inputs.velocityRadsPerSec = getVelocity();
         inputs.velocityRotationPerMinute = getVelocityRPM();
 
         inputs.positionDegrees = getPostiionDegrees();
@@ -139,8 +139,8 @@ public class MotorIOSim implements MotorControllerIO {
     }
 
     @Override
-    public double getVelocityRadPerSec() {
-        return motorSim.getAngularVelocityRadPerSec();
+    public double getVelocity() {
+        return motorSim.getAngularVelocity();
     }
 
     @Override
@@ -150,7 +150,7 @@ public class MotorIOSim implements MotorControllerIO {
 
     @Override
     public double getPostiionDegrees() {
-        return motorSim.getAngularPositionRotations() * 360;
+        return motorSim.getAngularPosition() * 360;
     }
 
     @Override
@@ -160,7 +160,7 @@ public class MotorIOSim implements MotorControllerIO {
 
     @Override
     public double getPositionRotations() {
-        return motorSim.getAngularPositionRotations();
+        return motorSim.getAngularPosition();
     }
 
     @Override

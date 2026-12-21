@@ -1,6 +1,6 @@
 package frc.robot.lib.leds;
 
-import edu.wpi.first.math.MathUtil;
+import org.wpilib.math.util.MathUtil;
 
 /**
  * This is the controller for all needs regarding LEDs. Once you create your LED
@@ -30,7 +30,7 @@ public class LedController {
      * @param brightness brightness between 0 and 1
      */
     public LedController(int length, int port, double brightness) {
-          int b255 = (int) (MathUtil.clamp(brightness, 0.0, 1.0) * 255.0);
+          int b255 = (int) (Math.clamp(brightness, 0.0, 1.0) * 255.0);
         this.ledLength = length;
         this.ledPort = port;
         this.ledBrightness = b255;
@@ -77,7 +77,7 @@ public class LedController {
 
     /** Set brightness (0..1). Updates internal effects brightness too. */
     public void setBrightness(double brightness) {
-        int b255 = (int) (MathUtil.clamp(brightness, 0.0, 1.0) * 255.0);
+        int b255 = (int) (Math.clamp(brightness, 0.0, 1.0) * 255.0);
         this.ledBrightness = b255;
         effects.setBrightness(b255);
     }

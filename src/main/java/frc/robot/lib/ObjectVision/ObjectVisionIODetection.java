@@ -1,8 +1,8 @@
 package frc.robot.lib.ObjectVision;
 
-import edu.wpi.first.networktables.NetworkTable;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.networktables.StructArraySubscriber;
+import org.wpilib.networktables.NetworkTable;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.networktables.StructArraySubscriber;
 
 public class ObjectVisionIODetection implements ObjectVisionIO {
 

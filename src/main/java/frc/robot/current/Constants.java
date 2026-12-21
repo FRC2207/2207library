@@ -4,7 +4,7 @@
 
 package frc.robot.current;
 
-import edu.wpi.first.wpilibj.RobotBase;
+import org.wpilib.framework.RobotBase;
 
 /**
  * The Constants class provides a convenient place for teams to hold robot-wide
@@ -35,7 +35,7 @@ public final class Constants {
    * 
    * @see
    *      {@link frc.robot.lib.swerve.updated.SwerveDrive}
-   *      {@link frc.robot.lib.swerve.updated.SwerveDrive#sysIdQuasistatic(edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction)}
+   *      {@link frc.robot.lib.swerve.updated.SwerveDrive#sysIdQuasistatic(org.wpilib.command2.sysid.SysIdRoutine.Direction)}
    *      {@link frc.robot.lib.swerve.updated.Module#runCharacterization()
    */
   public final static String moduleSysId = "rotation"; // Either rotation or drive

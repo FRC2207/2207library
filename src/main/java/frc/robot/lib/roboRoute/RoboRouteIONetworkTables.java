@@ -1,9 +1,9 @@
 package frc.robot.lib.roboRoute;
 
-import edu.wpi.first.networktables.NetworkTable;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.networktables.StringSubscriber;
-import edu.wpi.first.networktables.TimestampedString;
+import org.wpilib.networktables.NetworkTable;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.networktables.StringSubscriber;
+import org.wpilib.networktables.TimestampedString;
 
 public class RoboRouteIONetworkTables implements RoboRouteIO {
     private NetworkTableInstance inst = NetworkTableInstance.getDefault();

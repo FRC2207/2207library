@@ -31,7 +31,7 @@ public interface MotorControllerIO {
 
     public default double getMotorTemp() {return 0.0;};
 
-    public default double getVelocityRadPerSec() {return 0.0;};
+    public default double getVelocity() {return 0.0;};
     public default double getVelocityRPM() {return 0.0;};
 
     public default double getPostiionDegrees() {return 0.0;};
